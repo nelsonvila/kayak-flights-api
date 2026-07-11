@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Kayak Flights API
+  version: 1.0.0
+paths:
+  /api/flights:
+    get:
+      summary: Search and cache Kayak flight results.
+      parameters:
+        - { name: origin, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 3 }, example: AGP }
+        - { name: destination, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 3 }, example: MAD }
+        - { name: departure_date, in: query, required: true, schema: { type: string, format: date }, example: "2026-01-12" }
+        - { name: return_date, in: query, required: true, schema: { type: string, format: date }, example: "2026-01-15" }
+      responses:
+        "200":
+          description: Normalized flight results.
+          headers:
+            X-Cache: { schema: { type: string, enum: [HIT, MISS, STALE] } }
+            X-Cache-Key: { schema: { type: string } }
+            X-Scraped-At: { schema: { type: string, format: date-time } }
+            Age: { schema: { type: integer } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [flights]
+                properties:
+                  flights:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Flight"
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+        "504": { $ref: "#/components/responses/Error" }
+  /health:
+    get:
+      summary: Service health including Redis and last scrape age.
+      responses:
+        "200":
+          description: Healthy.
+        "503":
+          description: Degraded.
+components:
+  responses:
+    Error:
+      description: Uniform API error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Flight:
+      type: object
+      required: [price, currency, origin, destination, departure, arrival, durationInMinutes, stopCount, flightNumber, marketingCarrier, operatingCarrier]
+      properties:
+        price: { type: [integer, "null"] }
+        currency: { type: [string, "null"] }
+        origin: { $ref: "#/components/schemas/Airport" }
+        destination: { $ref: "#/components/schemas/Airport" }
+        departure: { type: [string, "null"] }
+        arrival: { type: [string, "null"] }
+        durationInMinutes: { type: [integer, "null"] }
+        stopCount: { type: [integer, "null"] }
+        flightNumber: { type: [string, "null"] }
+        marketingCarrier: { $ref: "#/components/schemas/Carrier" }
+        operatingCarrier: { $ref: "#/components/schemas/Carrier" }
+    Airport:
+      type: object
+      properties:
+        code: { type: string }
+        city: { type: [string, "null"] }
+    Carrier:
+      type: object
+      properties:
+        code: { type: [string, "null"] }
+        name: { type: [string, "null"] }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: [array, object] }
